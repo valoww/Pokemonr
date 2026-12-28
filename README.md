@@ -8,7 +8,7 @@ Application web pour retrouver l’image et une estimation de valeur d’une car
 - One Piece : codes comme `OP01-001`, `OP-01-001` et `ST01-001`.
 - Affichage de toutes les correspondances et variantes, même sans prix.
 - Images et prix fournis par TCGDex, Pokémon TCG API, OPTCG API et ValoTCG.
-- Scan OCR avec Tesseract.js pour détecter un nom, un numéro et une date lorsque possible.
+- Scan OCR avec Tesseract.js, prétraitement de l’image et propositions ValoTCG pour améliorer la reconnaissance du nom et du numéro.
 - Collection persistée dans le navigateur ou côté backend, avec total des valeurs par devise.
 
 Les prix sont indicatifs. Les prix ValoTCG doivent conserver la mention « Data: ValoTCG ». Le catalogue One Piece de certaines sources est en anglais.

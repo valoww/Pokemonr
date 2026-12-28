@@ -251,7 +251,15 @@ code {
   padding: 8px;
 }
 
+.scan-result {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 12px;
+  margin-top: 12px;
+}
+
 .scan-result pre {
+  grid-column: 1 / -1;
   max-height: 240px;
   overflow: auto;
   padding: 14px;

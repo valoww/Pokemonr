@@ -226,6 +226,83 @@ function setScanBusy(busy) {
   captureButton.disabled = busy;
 }
 
+function preprocessImage(image) {
+  return new Promise((resolve, reject) => {
+    const imageElement = new Image();
+    imageElement.onload = () => {
+      try {
+        const scale = Math.min(2, 1600 / Math.max(imageElement.naturalWidth, imageElement.naturalHeight));
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.max(1, Math.round(imageElement.naturalWidth * scale));
+        canvas.height = Math.max(1, Math.round(imageElement.naturalHeight * scale));
+        const context = canvas.getContext('2d');
+        context.drawImage(imageElement, 0, 0, canvas.width, canvas.height);
+        const frame = context.getImageData(0, 0, canvas.width, canvas.height);
+        for (let index = 0; index < frame.data.length; index += 4) {
+          const gray = 0.299 * frame.data[index]
+            + 0.587 * frame.data[index + 1]
+            + 0.114 * frame.data[index + 2];
+          const value = Math.max(0, Math.min(255, (gray - 128) * 1.35 + 128));
+          frame.data[index] = value;
+          frame.data[index + 1] = value;
+          frame.data[index + 2] = value;
+        }
+        context.putImageData(frame, 0, 0);
+        resolve(canvas.toDataURL('image/png'));
+      } catch (error) {
+        reject(error);
+      }
+    };
+    imageElement.onerror = reject;
+    imageElement.src = image;
+  });
+}
+
+function valoCardCode(card) {
+  const number = card.printed_number || card.number || '';
+  if (card.game === 'onepiece') {
+    const set = String(card.edition?.code || '').replace('-', '').toUpperCase();
+    return set && number ? `${set}-${number}` : number;
+  }
+  return number;
+}
+
+async function identifyScan(text) {
+  const apiKey = valotcgApiKey.value.trim();
+  if (!apiKey && backend.isFile) {
+    return [];
+  }
+  const selectedGame = game.value;
+  const gameParameter = selectedGame === 'auto'
+    ? ''
+    : `&game=${selectedGame === 'one-piece' ? 'onepiece' : 'pokemon'}`;
+  const url = `https://api.valotcg.com/data/v1/analysis/identify?q=${encodeURIComponent(text.slice(0, 120))}${gameParameter}`;
+  const data = await backend.valoRequest(url, apiKey);
+  return (data.candidates || [])
+    .slice(0, 3)
+    .map(candidate => candidate.card)
+    .filter(card => card && card.card_id !== null && card.card_id !== undefined)
+    .map(card => ({
+      game: card.game === 'onepiece' ? 'one-piece' : 'pokemon',
+      id: String(card.card_id),
+      name: card.name || card.name_en || 'Carte identifiée',
+      setName: card.edition?.name || '',
+      code: valoCardCode(card),
+      rarity: card.rarity || '',
+      variant: 'Standard',
+      image: card.image_url || null,
+      price: null,
+      currency: 'EUR',
+      source: 'Data: ValoTCG',
+    }));
+}
+
+function isSupportedCardCode(code) {
+  return /^\d+\s*\/\s*\d+$/.test(code)
+    || /^(OP|ST|EB|PRB)-?\d{2}-?\d{3}$/i.test(code)
+    || /^[A-Za-z0-9]+-[A-Za-z0-9]+$/.test(code);
+}
+
 async function scanImage(image) {
   setScanBusy(true);
   scanStatus.dataset.state = 'loading';
@@ -233,18 +310,28 @@ async function scanImage(image) {
   scanResult.replaceChildren();
 
   try {
-    const scan = await backend.scan(image);
+    let scanInput = image;
+    try {
+      scanInput = await preprocessImage(image);
+    } catch {}
+    const scan = await backend.scan(scanInput);
+    const candidates = await identifyScan(scan.text).catch(() => []);
     const detected = [
       scan.name ? `Nom : ${scan.name}` : null,
       scan.number ? `Numéro : ${scan.number}` : null,
       scan.date ? `Date : ${scan.date}` : null,
     ].filter(Boolean);
     scanStatus.dataset.state = 'success';
-    scanStatus.textContent = detected.length > 0
-      ? `${detected.join(' · ')}. Cliquez sur Rechercher.`
-      : 'Texte reconnu, mais aucun nom ou numéro n’a été détecté.';
+    scanStatus.textContent = candidates.length > 0
+      ? `${candidates.length} proposition(s) ValoTCG. Vérifiez la carte puis ajoutez-la à la collection.`
+      : detected.length > 0
+        ? `${detected.join(' · ')}. Cliquez sur Rechercher.`
+        : 'Texte reconnu, mais aucun nom ou numéro n’a été détecté.';
     scanResult.append(textElement('pre', '', scan.text));
-    if (scan.number || scan.name) {
+    candidates.forEach(card => scanResult.append(createResultElement(card)));
+    if (candidates.length === 1 && isSupportedCardCode(candidates[0].code)) {
+      input.value = candidates[0].code;
+    } else if (candidates.length === 0 && (scan.number || scan.name)) {
       input.value = scan.number || scan.name;
     }
   } catch (error) {
