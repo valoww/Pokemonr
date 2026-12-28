@@ -194,3 +194,55 @@ test('utilise Pokémon TCG API quand TCGDex n’a aucun prix', async () => {
   assert.equal(results[0].currency, 'EUR');
   assert.match(results[0].source, /Pokémon TCG API/);
 });
+
+test('utilise ValoTCG en secours avec la clé fournie', async () => {
+  const mockFetch = async (url, options) => {
+    if (url.startsWith('https://optcgapi.com/')) {
+      return jsonResponse([
+        {
+          card_set_id: 'OP01-001',
+          card_name: 'Roronoa Zoro (001)',
+          market_price: null,
+          inventory_price: null,
+        },
+      ]);
+    }
+    if (url.startsWith('https://api.valotcg.com/data/v1/analysis/identify')) {
+      assert.equal(options.headers.Authorization, 'Bearer vd_test_example');
+      assert.match(url, /q=OP01-001/);
+      assert.match(url, /game=onepiece/);
+      return jsonResponse({
+        candidates: [
+          {
+            card: {
+              card_id: 123,
+              name: 'Monkey.D.Luffy',
+              number: '001',
+              printed_number: '001',
+              edition: { name: 'Romance Dawn' },
+              image_url: 'https://cdn.valotcg.com/luffy.webp',
+            },
+          },
+        ],
+      });
+    }
+    if (url === 'https://api.valotcg.com/data/v1/cards/123/prices') {
+      assert.equal(options.headers.Authorization, 'Bearer vd_test_example');
+      return jsonResponse({
+        prices: [
+          { source: 'cardmarket', metric: 'low', amount: 9.99, currency: 'EUR', status: 'available' },
+          { source: 'cardmarket', metric: 'trend', amount: 12.34, currency: 'EUR', status: 'available' },
+        ],
+      });
+    }
+    return jsonResponse({}, 404);
+  };
+
+  const results = await lookupCard('OP01-001', 'auto', mockFetch, {
+    valotcgApiKey: 'vd_test_example',
+  });
+  assert.equal(results.length, 1);
+  assert.equal(results[0].price, 12.34);
+  assert.equal(results[0].currency, 'EUR');
+  assert.match(results[0].source, /Data: ValoTCG/);
+});

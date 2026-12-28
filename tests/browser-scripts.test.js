@@ -8,6 +8,8 @@ test('l’application se charge sans modules ES', () => {
   const root = path.join(__dirname, '..');
   const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
   assert.doesNotMatch(html, /type="module"/);
+  assert.match(html, /id="valotcg-api-key"/);
+  assert.match(html, /type="password"/);
   assert.ok(html.indexOf('src="card-service.js"') < html.indexOf('src="app.js"'));
 
   const context = vm.createContext({});

@@ -3,6 +3,7 @@ const { lookupCard } = globalThis.PokemonrCardService;
 const form = document.querySelector('#search-form');
 const input = document.querySelector('#card-code');
 const game = document.querySelector('#game');
+const valotcgApiKey = document.querySelector('#valotcg-api-key');
 const button = document.querySelector('#search-button');
 const status = document.querySelector('#status');
 const results = document.querySelector('#results');
@@ -68,7 +69,9 @@ form.addEventListener('submit', async event => {
   results.replaceChildren();
 
   try {
-    const cards = await lookupCard(input.value, game.value);
+    const cards = await lookupCard(input.value, game.value, globalThis.fetch, {
+      valotcgApiKey: valotcgApiKey.value.trim(),
+    });
     status.dataset.state = 'success';
     status.textContent = cards.length === 1 ? '1 résultat.' : `${cards.length} résultats.`;
     cards.forEach(card => results.append(createResultElement(card)));
@@ -77,5 +80,6 @@ form.addEventListener('submit', async event => {
     status.textContent = error.message || 'Une erreur est survenue.';
   } finally {
     button.disabled = false;
+    valotcgApiKey.value = '';
   }
 });

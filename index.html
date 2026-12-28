@@ -37,6 +37,25 @@
         <button id="search-button" type="submit">Rechercher</button>
       </form>
 
+      <details class="advanced-options">
+        <summary>Clé API ValoTCG (optionnelle)</summary>
+        <div class="field">
+          <label for="valotcg-api-key">Clé API ValoTCG</label>
+          <input
+            id="valotcg-api-key"
+            name="valotcgApiKey"
+            type="password"
+            placeholder="Votre clé API"
+            autocomplete="off"
+            spellcheck="false"
+            form="search-form"
+          >
+          <p class="hint">
+            Utilisée en secours si les autres sources n’ont pas de prix. La clé est envoyée directement à ValoTCG, non enregistrée et effacée après la recherche. Pour une clé live sur un site public, utilisez un backend.
+          </p>
+        </div>
+      </details>
+
       <p class="hint">
         Pokémon : <code>008/182</code> ou <code>sv04-008</code>. One Piece : <code>OP01-001</code> ou <code>OP-01-001</code>.
       </p>

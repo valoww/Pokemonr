@@ -2,6 +2,7 @@ const PokemonrCardService = (() => {
 const POKEMON_API = 'https://api.tcgdex.net/v2/fr';
 const POKEMON_API_EN = 'https://api.tcgdex.net/v2/en';
 const POKEMON_TCG_API = 'https://api.pokemontcg.io/v2';
+const VALO_TCG_API = 'https://api.valotcg.com';
 const ONE_PIECE_API = 'https://optcgapi.com/api';
 const MAX_POKEMON_MATCHES = 20;
 
@@ -342,7 +343,105 @@ async function lookupOnePiece(parsed, fetchImpl) {
   return pricedResults.length > 0 ? pricedResults : results;
 }
 
-async function lookupCard(input, game = 'auto', fetchImpl = globalThis.fetch) {
+async function fetchValoJson(url, apiKey, fetchImpl) {
+  let response;
+  try {
+    response = await fetchImpl(url, {
+      headers: { Authorization: `Bearer ${apiKey}` },
+    });
+  } catch {
+    throw new CardLookupError('Impossible de contacter ValoTCG.');
+  }
+
+  if (!response.ok) {
+    if (response.status === 401) {
+      throw new CardLookupError('Clé API ValoTCG invalide ou expirée.');
+    }
+    if (response.status === 403) {
+      throw new CardLookupError('Accès ValoTCG refusé pour cette clé.');
+    }
+    if (response.status === 429) {
+      throw new CardLookupError('Quota ValoTCG atteint. Réessayez plus tard.');
+    }
+    throw new CardLookupError(`ValoTCG a répondu avec une erreur (${response.status}).`);
+  }
+
+  try {
+    return await response.json();
+  } catch {
+    throw new CardLookupError('ValoTCG a retourné une réponse invalide.');
+  }
+}
+
+function selectValoPrice(prices) {
+  if (!Array.isArray(prices)) {
+    return null;
+  }
+  const available = prices.filter(price => price.status === 'available' && Number.isFinite(price.amount));
+  const rank = price => {
+    if (price.source === 'cardmarket' && price.metric === 'trend') {
+      return 0;
+    }
+    if (price.source === 'cardmarket' && price.metric === 'avg_30d') {
+      return 1;
+    }
+    if (price.currency === 'EUR') {
+      return 2;
+    }
+    if (price.source === 'cardmarket') {
+      return 3;
+    }
+    return 4;
+  };
+  available.sort((a, b) => rank(a) - rank(b));
+  return available[0] || null;
+}
+
+async function lookupValoTCG(parsed, apiKey, fetchImpl) {
+  if (!/^vd_(test|live)_/.test(apiKey)) {
+    throw new CardLookupError('Format de clé API ValoTCG invalide.');
+  }
+
+  const game = parsed.game === 'one-piece' ? 'onepiece' : 'pokemon';
+  let query = parsed.code;
+  if (parsed.type === 'id') {
+    query = parsed.game === 'pokemon' ? parsed.id.split('-').pop() : parsed.id;
+  }
+  const identifyUrl = `${VALO_TCG_API}/data/v1/analysis/identify?q=${encodeURIComponent(query)}&game=${game}`;
+  const identified = await fetchValoJson(identifyUrl, apiKey, fetchImpl);
+  const candidates = Array.isArray(identified.candidates) ? identified.candidates.slice(0, 3) : [];
+  const results = await Promise.all(candidates.map(async candidate => {
+    const card = candidate.card;
+    if (!card || card.card_id === null || card.card_id === undefined) {
+      return null;
+    }
+    const priceData = await fetchValoJson(
+      `${VALO_TCG_API}/data/v1/cards/${encodeURIComponent(card.card_id)}/prices`,
+      apiKey,
+      fetchImpl,
+    );
+    const quote = selectValoPrice(priceData.prices);
+    if (!quote) {
+      return null;
+    }
+    return {
+      game: parsed.game,
+      id: String(card.card_id),
+      name: card.name || card.name_en || query,
+      setName: card.edition?.name || '',
+      code: card.printed_number || card.number || query,
+      rarity: card.rarity || '',
+      variant: quote.variant || 'Standard',
+      image: card.image_url || null,
+      price: quote.amount,
+      currency: quote.currency || 'EUR',
+      source: `Data: ValoTCG · ${quote.source || 'prix'}`,
+    };
+  }));
+  return results.filter(Boolean);
+}
+
+async function lookupCard(input, game = 'auto', fetchImpl = globalThis.fetch, options = {}) {
   const parsed = parseCardCode(input, game);
   let results;
   if (parsed.game === 'pokemon') {
@@ -353,7 +452,11 @@ async function lookupCard(input, game = 'auto', fetchImpl = globalThis.fetch) {
     results = await lookupOnePiece(parsed, fetchImpl);
   }
   const pricedResults = results.filter(result => typeof result.price === 'number');
-  return pricedResults.length > 0 ? pricedResults : results;
+  if (pricedResults.length > 0 || !options.valotcgApiKey) {
+    return pricedResults.length > 0 ? pricedResults : results;
+  }
+  const valoResults = await lookupValoTCG(parsed, options.valotcgApiKey, fetchImpl);
+  return valoResults.length > 0 ? valoResults : results;
 }
 
 return { CardLookupError, parseCardCode, lookupCard };

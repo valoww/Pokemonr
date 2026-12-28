@@ -204,6 +204,25 @@ code {
   font-weight: 800;
 }
 
+.advanced-options {
+  margin: 14px 4px 0;
+}
+
+.advanced-options summary {
+  color: #4f46e5;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.advanced-options .field {
+  max-width: 560px;
+  margin-top: 12px;
+}
+
+.advanced-options .hint {
+  margin: 8px 0 0;
+}
+
 @media (max-width: 720px) {
   .container {
     padding: 32px 0;
