@@ -119,3 +119,50 @@ test('signale une carte One Piece introuvable', async () => {
     /Carte introuvable/,
   );
 });
+
+test('utilise TCGplayer et masque les variantes sans prix Pokémon', async () => {
+  const detail = {
+    id: 'base1-4',
+    localId: '4',
+    name: 'Charizard',
+    rarity: 'Rare',
+    image: 'https://assets.tcgdex.net/fr/base/base1/4',
+    set: { name: 'Base', cardCount: { official: 102, total: 102 } },
+    variants_detailed: [
+      {
+        type: 'normal',
+        pricing: { tcgplayer: { unit: 'USD', normal: { marketPrice: 1.23 } } },
+      },
+      { type: 'holo', subtype: 'Copyright 1999-2000' },
+    ],
+  };
+  const mockFetch = async () => jsonResponse(detail);
+
+  const results = await lookupCard('base1-4', 'pokemon', mockFetch);
+  assert.equal(results.length, 1);
+  assert.equal(results[0].price, 1.23);
+  assert.equal(results[0].currency, 'USD');
+  assert.match(results[0].source, /TCGplayer/);
+});
+
+test('utilise le prix inventaire One Piece et masque les variantes sans prix', async () => {
+  const mockFetch = async () => jsonResponse([
+    {
+      card_set_id: 'OP01-001',
+      card_name: 'Roronoa Zoro (001)',
+      market_price: null,
+      inventory_price: 0.85,
+    },
+    {
+      card_set_id: 'OP01-001',
+      card_name: 'Roronoa Zoro (001) (Parallel)',
+      market_price: null,
+      inventory_price: null,
+    },
+  ]);
+
+  const results = await lookupCard('OP01-001', 'auto', mockFetch);
+  assert.equal(results.length, 1);
+  assert.equal(results[0].price, 0.85);
+  assert.match(results[0].source, /inventaire/);
+});

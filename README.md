@@ -10,7 +10,7 @@ Application web pour retrouver l’image et une estimation de valeur d’une car
 - Affichage des variantes lorsque plusieurs sont disponibles.
 - Images et prix fournis par TCGDex pour Pokémon et OPTCG API pour One Piece.
 
-Les prix sont indicatifs : Pokémon utilise Cardmarket en EUR, One Piece utilise le prix marché OPTCG en USD. Le catalogue One Piece de la source est en anglais.
+Les prix sont indicatifs : Pokémon utilise Cardmarket en EUR avec TCGplayer en USD en secours, et One Piece utilise le prix marché puis le prix d’inventaire OPTCG en USD. Les variantes sans prix sont masquées lorsqu’une variante chiffrée est disponible. Le catalogue One Piece de la source est en anglais.
 
 ## Lancer localement
 

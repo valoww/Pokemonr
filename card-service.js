@@ -117,6 +117,44 @@ function variantLabel(variant) {
   return parts.join(' · ') || 'Standard';
 }
 
+function tcgplayerPrice(pricing) {
+  const candidates = [];
+  const collect = value => {
+    if (!value || typeof value !== 'object') {
+      return;
+    }
+    for (const [key, priority] of [['marketPrice', 0], ['midPrice', 1], ['lowPrice', 2]]) {
+      if (Number.isFinite(value[key])) {
+        candidates.push({ price: value[key], priority });
+      }
+    }
+    Object.values(value).forEach(collect);
+  };
+  collect(pricing);
+  candidates.sort((a, b) => a.priority - b.priority);
+  if (candidates.length === 0) {
+    return null;
+  }
+  return {
+    price: candidates[0].price,
+    currency: pricing?.unit || 'USD',
+    source: 'TCGplayer via TCGDex',
+  };
+}
+
+function pokemonPrice(variant) {
+  const cardmarket = variant.pricing?.cardmarket;
+  const cardmarketPrice = cardmarket?.avg ?? cardmarket?.low;
+  if (Number.isFinite(cardmarketPrice)) {
+    return {
+      price: cardmarketPrice,
+      currency: cardmarket.unit || 'EUR',
+      source: 'Cardmarket via TCGDex',
+    };
+  }
+  return tcgplayerPrice(variant.pricing?.tcgplayer);
+}
+
 function pokemonResults(detail) {
   const set = detail.set ?? {};
   const total = set.cardCount?.official ?? set.cardCount?.total;
@@ -130,22 +168,19 @@ function pokemonResults(detail) {
     image: pokemonImage(detail),
   };
   const variants = Array.isArray(detail.variants_detailed) ? detail.variants_detailed : [];
+  const pricedVariants = variants
+    .map(variant => ({ variant, pricing: pokemonPrice(variant) }))
+    .filter(item => item.pricing);
 
-  if (variants.length === 0) {
+  if (pricedVariants.length === 0) {
     return [{ ...base, variant: 'Standard', price: null, currency: 'EUR', source: 'TCGDex' }];
   }
 
-  return variants.map(variant => {
-    const cardmarket = variant.pricing?.cardmarket;
-    const price = cardmarket?.avg ?? cardmarket?.low ?? null;
-    return {
-      ...base,
-      variant: variantLabel(variant),
-      price,
-      currency: cardmarket?.unit || 'EUR',
-      source: 'Cardmarket via TCGDex',
-    };
-  });
+  return pricedVariants.map(({ variant, pricing }) => ({
+    ...base,
+    variant: variantLabel(variant),
+    ...pricing,
+  }));
 }
 
 async function fetchPokemonDetail(id, fetchImpl) {
@@ -203,10 +238,17 @@ async function lookupOnePiece(parsed, fetchImpl) {
     throw new CardLookupError(`Aucune carte One Piece ne correspond à ${parsed.code}.`);
   }
 
-  return data.map(variant => {
+  const numericPrice = value => {
+    if (value === null || value === undefined || value === '') {
+      return null;
+    }
+    const price = Number(value);
+    return Number.isFinite(price) ? price : null;
+  };
+  const results = data.map(variant => {
     const imageId = variant.card_image_id || parsed.id;
-    const rawPrice = variant.market_price;
-    const price = rawPrice === null || rawPrice === undefined ? null : Number(rawPrice);
+    const marketPrice = numericPrice(variant.market_price);
+    const inventoryPrice = numericPrice(variant.inventory_price);
     return {
       game: 'one-piece',
       id: variant.card_set_id || parsed.id,
@@ -217,11 +259,15 @@ async function lookupOnePiece(parsed, fetchImpl) {
       variant: /parallel/i.test(variant.card_name || '') ? 'Parallel' : 'Standard',
       image: variant.card_image
         || `https://en.onepiece-cardgame.com/images/cardlist/card/${imageId}.png`,
-      price: Number.isFinite(price) ? price : null,
+      price: marketPrice ?? inventoryPrice,
       currency: 'USD',
-      source: 'OPTCG API',
+      source: marketPrice !== null
+        ? 'OPTCG API'
+        : inventoryPrice !== null ? 'Prix inventaire via OPTCG API' : 'OPTCG API',
     };
   });
+  const pricedResults = results.filter(result => typeof result.price === 'number');
+  return pricedResults.length > 0 ? pricedResults : results;
 }
 
 async function lookupCard(input, game = 'auto', fetchImpl = globalThis.fetch) {
