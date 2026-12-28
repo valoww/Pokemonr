@@ -1,6 +1,7 @@
 const PokemonrCardService = (() => {
 const POKEMON_API = 'https://api.tcgdex.net/v2/fr';
 const POKEMON_API_EN = 'https://api.tcgdex.net/v2/en';
+const POKEMON_TCG_API = 'https://api.pokemontcg.io/v2';
 const ONE_PIECE_API = 'https://optcgapi.com/api';
 const MAX_POKEMON_MATCHES = 20;
 
@@ -216,6 +217,52 @@ async function fetchPokemonDetail(id, fetchImpl) {
   }
 }
 
+async function pokemonTcgPrice(id, fetchImpl) {
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    try {
+      const payload = await fetchJson(`${POKEMON_TCG_API}/cards/${id}`, fetchImpl);
+      const card = payload?.data;
+      if (!card) {
+        return null;
+      }
+      const cardmarket = card.cardmarket?.prices;
+      const cardmarketPrice = cardmarket?.averageSellPrice ?? cardmarket?.lowPrice;
+      if (Number.isFinite(cardmarketPrice)) {
+        return {
+          price: cardmarketPrice,
+          currency: 'EUR',
+          source: 'Cardmarket via Pokémon TCG API',
+        };
+      }
+      const tcgplayerPrices = Object.values(card.tcgplayer?.prices || {});
+      for (const key of ['market', 'mid', 'low']) {
+        const match = tcgplayerPrices.find(prices => Number.isFinite(prices?.[key]));
+        if (match) {
+          return {
+            price: match[key],
+            currency: 'USD',
+            source: 'TCGplayer via Pokémon TCG API',
+          };
+        }
+      }
+      return null;
+    } catch {
+      if (attempt === 1) {
+        return null;
+      }
+    }
+  }
+  return null;
+}
+
+async function withPokemonFallbackPrice(detail, results, fetchImpl) {
+  if (results.length === 0 || results.some(result => typeof result.price === 'number')) {
+    return results;
+  }
+  const fallback = await pokemonTcgPrice(detail.id, fetchImpl);
+  return fallback ? [{ ...results[0], ...fallback }] : results;
+}
+
 async function lookupPokemonCollector(parsed, fetchImpl) {
   const [sets, summaries] = await Promise.all([
     fetchJson(`${POKEMON_API_EN}/sets`, fetchImpl),
@@ -245,12 +292,15 @@ async function lookupPokemonCollector(parsed, fetchImpl) {
   const details = await Promise.all(
     matches.map(match => fetchPokemonDetail(match.id, fetchImpl)),
   );
-  return details.flatMap(pokemonResults);
+  const results = await Promise.all(
+    details.map(detail => withPokemonFallbackPrice(detail, pokemonResults(detail), fetchImpl)),
+  );
+  return results.flat();
 }
 
 async function lookupPokemonId(parsed, fetchImpl) {
   const detail = await fetchPokemonDetail(parsed.id, fetchImpl);
-  return pokemonResults(detail);
+  return withPokemonFallbackPrice(detail, pokemonResults(detail), fetchImpl);
 }
 
 async function lookupOnePiece(parsed, fetchImpl) {

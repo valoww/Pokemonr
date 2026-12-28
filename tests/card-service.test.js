@@ -177,3 +177,20 @@ test('essaie le catalogue anglais si le français n’a aucun prix', async () =>
   assert.equal(results[0].name, 'Charizard EN');
   assert.equal(results[0].price, 0.03);
 });
+
+test('utilise Pokémon TCG API quand TCGDex n’a aucun prix', async () => {
+  const detail = pokemonDetail('sm12-242', '242', 'Magnéti', 'sm12', 'Cosmic Eclipse', 0.03);
+  detail.variants_detailed = [{ type: 'normal' }];
+  const mockFetch = async url => {
+    if (url === 'https://api.pokemontcg.io/v2/cards/sm12-242') {
+      return jsonResponse({ data: { cardmarket: { prices: { averageSellPrice: 13.58 } } } });
+    }
+    return jsonResponse(detail);
+  };
+
+  const results = await lookupCard('sm12-242', 'pokemon', mockFetch);
+  assert.equal(results.length, 1);
+  assert.equal(results[0].price, 13.58);
+  assert.equal(results[0].currency, 'EUR');
+  assert.match(results[0].source, /Pokémon TCG API/);
+});
