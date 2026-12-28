@@ -165,8 +165,14 @@ const PokemonrBackend = (() => {
     return Promise.resolve({ ok: true });
   }
 
+  function extractApiKey(text) {
+    const match = String(text || '').match(/vd_(?:test|live)_[A-Za-z0-9_-]+/);
+    return match ? match[0] : null;
+  }
+
   return {
     valoRequest,
+    extractApiKey,
     getCollection,
     addToCollection,
     removeFromCollection,

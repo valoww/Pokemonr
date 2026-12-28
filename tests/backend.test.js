@@ -83,3 +83,10 @@ test('le scan navigateur utilise Tesseract et le parseur OCR', async () => {
   assert.equal(scan.date, '1999-2000');
   assert.match(scan.name, /Mewtwo/);
 });
+
+test('extrait la clé ValoTCG d’un fichier TXT', () => {
+  const { context } = createFileContext();
+  const backend = context.PokemonrBackend;
+  assert.equal(backend.extractApiKey('VOTRE_CLE_ICI\nvd_test_example'), 'vd_test_example');
+  assert.equal(backend.extractApiKey('VOTRE_CLE_ICI'), null);
+});

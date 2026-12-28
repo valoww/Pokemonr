@@ -23,6 +23,8 @@ En mode fichier, la collection et le cache ValoTCG sont stockés dans le navigat
 
 Ouvrez « Clé API ValoTCG (optionnelle) » dans l’application pour ajouter votre clé. ValoTCG est utilisé en secours lorsque les autres sources ne trouvent pas de prix. La clé n’est pas enregistrée et est effacée après chaque recherche.
 
+Pour utiliser un fichier, copiez `valotcg-api.example.txt` sous le nom `valotcg-api.txt`, remplacez `VOTRE_CLE_ICI` par votre clé, puis sélectionnez ce fichier avec « Charger la clé depuis un fichier TXT ». Le fichier `valotcg-api.txt` est ignoré par Git : ne le committez pas avec votre clé réelle.
+
 En mode fichier, les réponses ValoTCG sont conservées dans le stockage local du navigateur. Avec `npm start`, elles transitent par le backend et sont conservées dans `data/valo-cache.json`, sans la clé. Pour une clé live sur un site public, utilisez un backend sécurisé plutôt que le navigateur.
 
 ## Backend optionnel

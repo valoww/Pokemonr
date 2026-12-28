@@ -50,6 +50,9 @@
             spellcheck="false"
             form="search-form"
           >
+          <label for="valotcg-api-file">Charger la clé depuis un fichier TXT</label>
+          <input id="valotcg-api-file" type="file" accept=".txt,text/plain">
+          <p id="valotcg-file-status" class="hint" role="status" aria-live="polite"></p>
           <p class="hint">
             Utilisée en secours si les autres sources n’ont pas de prix. La clé n’est pas enregistrée et est effacée après la recherche. En mode serveur, elle transite par le backend local ; pour une clé live sur un site public, utilisez un backend sécurisé.
           </p>

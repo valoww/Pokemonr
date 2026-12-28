@@ -9,6 +9,7 @@ test('l’application se charge sans modules ES', () => {
   const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
   assert.doesNotMatch(html, /type="module"/);
   assert.match(html, /id="valotcg-api-key"/);
+  assert.match(html, /id="valotcg-api-file"/);
   assert.match(html, /type="password"/);
   assert.match(html, /id="card-image"/);
   assert.match(html, /id="collection-items"/);

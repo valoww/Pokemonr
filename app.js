@@ -5,6 +5,8 @@ const form = document.querySelector('#search-form');
 const input = document.querySelector('#card-code');
 const game = document.querySelector('#game');
 const valotcgApiKey = document.querySelector('#valotcg-api-key');
+const valotcgApiFile = document.querySelector('#valotcg-api-file');
+const valotcgFileStatus = document.querySelector('#valotcg-file-status');
 const button = document.querySelector('#search-button');
 const status = document.querySelector('#status');
 const results = document.querySelector('#results');
@@ -175,6 +177,29 @@ form.addEventListener('submit', async event => {
   } finally {
     button.disabled = false;
     valotcgApiKey.value = '';
+    valotcgFileStatus.textContent = '';
+    valotcgFileStatus.dataset.state = '';
+  }
+});
+
+valotcgApiFile.addEventListener('change', async () => {
+  const file = valotcgApiFile.files[0];
+  if (!file) {
+    return;
+  }
+  try {
+    const apiKey = backend.extractApiKey(await file.text());
+    if (!apiKey) {
+      throw new Error('Aucune clé ValoTCG valide dans ce fichier.');
+    }
+    valotcgApiKey.value = apiKey;
+    valotcgFileStatus.dataset.state = 'success';
+    valotcgFileStatus.textContent = 'Clé chargée depuis le fichier local.';
+  } catch (error) {
+    valotcgFileStatus.dataset.state = 'error';
+    valotcgFileStatus.textContent = error.message;
+  } finally {
+    valotcgApiFile.value = '';
   }
 });
 
