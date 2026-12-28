@@ -17,7 +17,7 @@ Les prix sont indicatifs. Les prix ValoTCG doivent conserver la mention « Data:
 
 Ouvrez directement `index.html` dans votre navigateur : **aucune commande n’est nécessaire**. Une connexion Internet est nécessaire pour les API, les images et le chargement de Tesseract.js.
 
-En mode fichier, la collection et le cache ValoTCG sont stockés dans le navigateur. Le scan OCR utilise Tesseract.js dans le navigateur.
+En mode fichier, la collection et le cache ValoTCG sont stockés dans le navigateur. Le scan OCR utilise Tesseract.js dans le navigateur. Le bouton Caméra affiche un aperçu live lorsque le navigateur l’autorise (localhost ou HTTPS) ; sinon, il ouvre la caméra native ou le choix de fichier. Le bouton Choisir un fichier reste toujours disponible.
 
 ## Clé API ValoTCG (optionnelle)
 

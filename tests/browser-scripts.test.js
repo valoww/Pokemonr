@@ -12,6 +12,9 @@ test('l’application se charge sans modules ES', () => {
   assert.match(html, /id="valotcg-api-file"/);
   assert.match(html, /type="password"/);
   assert.match(html, /id="card-image"/);
+  assert.match(html, /id="camera-button"/);
+  assert.match(html, /id="choose-file-button"/);
+  assert.match(html, /id="camera-preview"/);
   assert.match(html, /id="collection-items"/);
   assert.match(html, /src="ocr-parser.js"/);
   assert.match(html, /tesseract\.js@7/);

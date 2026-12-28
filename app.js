@@ -11,13 +11,20 @@ const button = document.querySelector('#search-button');
 const status = document.querySelector('#status');
 const results = document.querySelector('#results');
 const imageInput = document.querySelector('#card-image');
-const scanButton = document.querySelector('#scan-button');
+const cameraFileInput = document.querySelector('#camera-file-input');
+const cameraButton = document.querySelector('#camera-button');
+const chooseFileButton = document.querySelector('#choose-file-button');
+const cameraPanel = document.querySelector('#camera-panel');
+const cameraPreview = document.querySelector('#camera-preview');
+const captureButton = document.querySelector('#capture-button');
+const cancelCameraButton = document.querySelector('#cancel-camera-button');
 const scanStatus = document.querySelector('#scan-status');
 const scanResult = document.querySelector('#scan-result');
 const collectionItems = document.querySelector('#collection-items');
 const collectionStatus = document.querySelector('#collection-status');
 const collectionTotal = document.querySelector('#collection-total');
 const clearCacheButton = document.querySelector('#clear-cache-button');
+let cameraStream = null;
 
 function formatCurrency(price, currency) {
   return new Intl.NumberFormat('fr-FR', {
@@ -213,21 +220,19 @@ function readImage(file) {
   });
 }
 
-scanButton.addEventListener('click', async () => {
-  const file = imageInput.files[0];
-  if (!file) {
-    scanStatus.dataset.state = 'error';
-    scanStatus.textContent = 'Choisissez d’abord une image de carte.';
-    return;
-  }
+function setScanBusy(busy) {
+  cameraButton.disabled = busy;
+  chooseFileButton.disabled = busy;
+  captureButton.disabled = busy;
+}
 
-  scanButton.disabled = true;
+async function scanImage(image) {
+  setScanBusy(true);
   scanStatus.dataset.state = 'loading';
   scanStatus.textContent = 'Reconnaissance OCR en cours…';
   scanResult.replaceChildren();
 
   try {
-    const image = await readImage(file);
     const scan = await backend.scan(image);
     const detected = [
       scan.name ? `Nom : ${scan.name}` : null,
@@ -246,7 +251,89 @@ scanButton.addEventListener('click', async () => {
     scanStatus.dataset.state = 'error';
     scanStatus.textContent = error.message;
   } finally {
-    scanButton.disabled = false;
+    setScanBusy(false);
+  }
+}
+
+async function scanFile(file) {
+  if (!file) {
+    scanStatus.dataset.state = 'error';
+    scanStatus.textContent = 'Choisissez d’abord une image de carte.';
+    return;
+  }
+  try {
+    await scanImage(await readImage(file));
+  } catch (error) {
+    scanStatus.dataset.state = 'error';
+    scanStatus.textContent = error.message;
+  }
+}
+
+imageInput.addEventListener('change', async () => {
+  const file = imageInput.files[0];
+  imageInput.value = '';
+  await scanFile(file);
+});
+
+cameraFileInput.addEventListener('change', async () => {
+  const file = cameraFileInput.files[0];
+  cameraFileInput.value = '';
+  await scanFile(file);
+});
+
+chooseFileButton.addEventListener('click', () => imageInput.click());
+
+function stopCamera() {
+  if (cameraStream) {
+    cameraStream.getTracks().forEach(track => track.stop());
+    cameraStream = null;
+  }
+  cameraPreview.srcObject = null;
+  cameraPanel.hidden = true;
+}
+
+async function startCamera() {
+  if (!navigator.mediaDevices?.getUserMedia) {
+    cameraFileInput.click();
+    return;
+  }
+  try {
+    cameraStream = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: { ideal: 'environment' } },
+      audio: false,
+    });
+    cameraPreview.srcObject = cameraStream;
+    await cameraPreview.play();
+    cameraPanel.hidden = false;
+    scanStatus.dataset.state = 'success';
+    scanStatus.textContent = 'Caméra prête. Cadrez la carte puis cliquez sur Capturer et scanner.';
+  } catch {
+    stopCamera();
+    cameraFileInput.click();
+  }
+}
+
+cameraButton.addEventListener('click', startCamera);
+cancelCameraButton.addEventListener('click', stopCamera);
+
+captureButton.addEventListener('click', async () => {
+  if (!cameraStream) {
+    return;
+  }
+  try {
+    const canvas = document.createElement('canvas');
+    canvas.width = cameraPreview.videoWidth;
+    canvas.height = cameraPreview.videoHeight;
+    if (!canvas.width || !canvas.height) {
+      throw new Error('La caméra n’est pas encore prête.');
+    }
+    canvas.getContext('2d').drawImage(cameraPreview, 0, 0);
+    const image = canvas.toDataURL('image/jpeg', 0.9);
+    stopCamera();
+    await scanImage(image);
+  } catch (error) {
+    scanStatus.dataset.state = 'error';
+    scanStatus.textContent = error.message;
   }
 });
 
