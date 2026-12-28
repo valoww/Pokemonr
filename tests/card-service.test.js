@@ -1,7 +1,7 @@
-import assert from 'node:assert/strict';
-import test from 'node:test';
+const assert = require('node:assert/strict');
+const test = require('node:test');
 
-import { lookupCard, parseCardCode } from '../card-service.js';
+const { lookupCard, parseCardCode } = require('../card-service.js');
 
 function jsonResponse(data, status = 200) {
   return {

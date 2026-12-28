@@ -1,0 +1,17 @@
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const test = require('node:test');
+const vm = require('node:vm');
+
+test('l’application se charge sans modules ES', () => {
+  const root = path.join(__dirname, '..');
+  const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+  assert.doesNotMatch(html, /type="module"/);
+  assert.ok(html.indexOf('src="card-service.js"') < html.indexOf('src="app.js"'));
+
+  const context = vm.createContext({});
+  vm.runInContext(fs.readFileSync(path.join(root, 'card-service.js'), 'utf8'), context);
+  assert.equal(typeof context.PokemonrCardService.lookupCard, 'function');
+  assert.equal(typeof context.PokemonrCardService.parseCardCode, 'function');
+});

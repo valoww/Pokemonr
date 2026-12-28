@@ -1,4 +1,4 @@
-import { lookupCard } from './card-service.js';
+const { lookupCard } = globalThis.PokemonrCardService;
 
 const form = document.querySelector('#search-form');
 const input = document.querySelector('#card-code');

@@ -1,9 +1,10 @@
+const PokemonrCardService = (() => {
 const POKEMON_API = 'https://api.tcgdex.net/v2/fr';
 const POKEMON_API_EN = 'https://api.tcgdex.net/v2/en';
 const ONE_PIECE_API = 'https://optcgapi.com/api';
 const MAX_POKEMON_MATCHES = 20;
 
-export class CardLookupError extends Error {
+class CardLookupError extends Error {
   constructor(message) {
     super(message);
     this.name = 'CardLookupError';
@@ -19,7 +20,7 @@ function parseOnePieceId(code) {
   return match ? `${match[1]}${match[2]}-${match[3]}` : null;
 }
 
-export function parseCardCode(input, game = 'auto') {
+function parseCardCode(input, game = 'auto') {
   const code = normalizeCode(input);
   if (!code) {
     throw new CardLookupError('Entrez un code de carte.');
@@ -223,7 +224,7 @@ async function lookupOnePiece(parsed, fetchImpl) {
   });
 }
 
-export async function lookupCard(input, game = 'auto', fetchImpl = globalThis.fetch) {
+async function lookupCard(input, game = 'auto', fetchImpl = globalThis.fetch) {
   const parsed = parseCardCode(input, game);
   if (parsed.game === 'pokemon') {
     return parsed.type === 'collector'
@@ -231,4 +232,13 @@ export async function lookupCard(input, game = 'auto', fetchImpl = globalThis.fe
       : lookupPokemonId(parsed, fetchImpl);
   }
   return lookupOnePiece(parsed, fetchImpl);
+}
+
+return { CardLookupError, parseCardCode, lookupCard };
+})();
+
+if (typeof module === 'object' && module.exports) {
+  module.exports = PokemonrCardService;
+} else {
+  globalThis.PokemonrCardService = PokemonrCardService;
 }

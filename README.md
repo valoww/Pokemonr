@@ -14,11 +14,15 @@ Les prix sont indicatifs : Pokémon utilise Cardmarket en EUR, One Piece utilise
 
 ## Lancer localement
 
+Ouvrez directement `index.html` dans votre navigateur : aucun serveur n’est nécessaire.
+
+Vous pouvez aussi lancer un serveur local :
+
 ```bash
 python3 -m http.server 8080
 ```
 
-Ouvrez ensuite `http://localhost:8080`.
+Puis ouvrez `http://localhost:8080`.
 
 ## Tests
 
