@@ -1,0 +1,3 @@
+Copiez ce fichier sous le nom valotcg-api.txt, puis remplacez VOTRE_CLE_ICI par votre clé API ValoTCG.
+Ne committez pas le fichier valotcg-api.txt avec votre clé réelle.
+VOTRE_CLE_ICI

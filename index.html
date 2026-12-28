@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pokemonr — Valeur des cartes</title>
+    <link rel="stylesheet" href="styles.css">
+  </head>
+  <body>
+    <main class="container">
+      <header class="hero">
+        <p class="eyebrow">Pokémon & One Piece</p>
+        <h1>Pokemonr</h1>
+        <p>Entrez le code d’une carte pour afficher son image et une estimation de sa valeur.</p>
+      </header>
+
+      <form id="search-form" class="search-form">
+        <div class="field field-code">
+          <label for="card-code">Code de la carte</label>
+          <input
+            id="card-code"
+            name="code"
+            type="text"
+            placeholder="Ex. 008/182 ou OP01-001"
+            autocomplete="off"
+            required
+          >
+        </div>
+        <div class="field">
+          <label for="game">Jeu</label>
+          <select id="game" name="game">
+            <option value="auto">Détection automatique</option>
+            <option value="pokemon">Pokémon</option>
+            <option value="one-piece">One Piece</option>
+          </select>
+        </div>
+        <button id="search-button" type="submit">Rechercher</button>
+      </form>
+
+      <details class="advanced-options">
+        <summary>Clé API ValoTCG (optionnelle)</summary>
+        <div class="field">
+          <label for="valotcg-api-key">Clé API ValoTCG</label>
+          <input
+            id="valotcg-api-key"
+            name="valotcgApiKey"
+            type="password"
+            placeholder="Votre clé API"
+            autocomplete="off"
+            spellcheck="false"
+            form="search-form"
+          >
+          <label for="valotcg-api-file">Charger la clé depuis un fichier TXT</label>
+          <input id="valotcg-api-file" type="file" accept=".txt,text/plain">
+          <p id="valotcg-file-status" class="hint" role="status" aria-live="polite"></p>
+          <p class="hint">
+            Utilisée en secours si les autres sources n’ont pas de prix. Avec <code>npm start</code>, placez-la dans <code>valotcg-api.txt</code> à la racine : le backend la lit sans la renvoyer au navigateur. En double-clic, utilisez le bouton TXT. Pour une clé live sur un site public, utilisez un backend sécurisé.
+          </p>
+        </div>
+      </details>
+
+      <p class="hint">
+        Pokémon : <code>008/182</code> ou <code>sv04-008</code>. One Piece : <code>OP01-001</code> ou <code>OP-01-001</code>.
+      </p>
+      <p id="status" class="status" role="status" aria-live="polite"></p>
+      <section id="results" class="results" aria-label="Résultats"></section>
+
+      <section class="scan-section" aria-labelledby="scan-title">
+        <div class="scan-header">
+          <h2 id="scan-title">Scanner une carte</h2>
+          <p>Prenez une photo ou choisissez une image de votre appareil.</p>
+        </div>
+        <div class="scan-options">
+          <button id="camera-button" class="scan-option" type="button">
+            <span class="scan-option-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M4 7h3l1.5-2h7L17 7h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1Z"></path>
+                <circle cx="12" cy="13" r="4"></circle>
+              </svg>
+            </span>
+            <span>
+              <strong>Utiliser la caméra</strong>
+              <small>Photographiez la carte directement</small>
+            </span>
+          </button>
+          <button id="choose-file-button" class="scan-option" type="button">
+            <span class="scan-option-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="3" y="4" width="18" height="16" rx="2"></rect>
+                <circle cx="8.5" cy="9" r="1.5"></circle>
+                <path d="m21 15-5-5L5 20"></path>
+              </svg>
+            </span>
+            <span>
+              <strong>Choisir un fichier</strong>
+              <small>PNG, JPEG ou WebP</small>
+            </span>
+          </button>
+        </div>
+        <input id="card-image" class="visually-hidden" type="file" accept="image/png,image/jpeg,image/webp">
+        <input id="camera-file-input" class="visually-hidden" type="file" accept="image/*" capture="environment">
+        <div id="camera-panel" class="camera-panel" hidden>
+          <video id="camera-preview" playsinline muted></video>
+          <div class="camera-actions">
+            <button id="capture-button" type="button">Capturer et scanner</button>
+            <button id="cancel-camera-button" class="secondary-button" type="button">Annuler</button>
+          </div>
+        </div>
+        <p id="scan-status" class="status" role="status" aria-live="polite"></p>
+        <div id="scan-result" class="scan-result"></div>
+      </section>
+
+      <section class="collection-section" aria-labelledby="collection-title">
+        <div class="section-heading">
+          <h2 id="collection-title">Ma collection</h2>
+          <button id="clear-cache-button" class="secondary-button" type="button">Vider le cache ValoTCG</button>
+        </div>
+        <p id="collection-status" class="status" role="status" aria-live="polite"></p>
+        <div id="collection-items" class="collection-items"></div>
+        <p id="collection-total" class="collection-total"></p>
+      </section>
+    </main>
+    <script src="card-service.js"></script>
+    <script src="ocr-parser.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/tesseract.js@7/dist/tesseract.min.js"></script>
+    <script src="backend.js"></script>
+    <script src="app.js"></script>
+  </body>
+</html>
