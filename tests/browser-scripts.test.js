@@ -10,10 +10,18 @@ test('l’application se charge sans modules ES', () => {
   assert.doesNotMatch(html, /type="module"/);
   assert.match(html, /id="valotcg-api-key"/);
   assert.match(html, /type="password"/);
-  assert.ok(html.indexOf('src="card-service.js"') < html.indexOf('src="app.js"'));
+  assert.match(html, /id="card-image"/);
+  assert.match(html, /id="collection-items"/);
+  assert.ok(html.indexOf('src="card-service.js"') < html.indexOf('src="backend.js"'));
+  assert.ok(html.indexOf('src="backend.js"') < html.indexOf('src="app.js"'));
 
   const context = vm.createContext({});
   vm.runInContext(fs.readFileSync(path.join(root, 'card-service.js'), 'utf8'), context);
   assert.equal(typeof context.PokemonrCardService.lookupCard, 'function');
   assert.equal(typeof context.PokemonrCardService.parseCardCode, 'function');
+
+  const backendContext = vm.createContext({});
+  vm.runInContext(fs.readFileSync(path.join(root, 'backend.js'), 'utf8'), backendContext);
+  assert.equal(typeof backendContext.PokemonrBackend.valoRequest, 'function');
+  assert.equal(typeof backendContext.PokemonrBackend.scan, 'function');
 });

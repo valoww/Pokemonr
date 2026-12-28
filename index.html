@@ -51,7 +51,7 @@
             form="search-form"
           >
           <p class="hint">
-            Utilisée en secours si les autres sources n’ont pas de prix. La clé est envoyée directement à ValoTCG, non enregistrée et effacée après la recherche. Pour une clé live sur un site public, utilisez un backend.
+            Utilisée en secours si les autres sources n’ont pas de prix. La clé n’est pas enregistrée et est effacée après la recherche. En mode serveur, elle transite par le backend local ; pour une clé live sur un site public, utilisez un backend sécurisé.
           </p>
         </div>
       </details>
@@ -61,8 +61,29 @@
       </p>
       <p id="status" class="status" role="status" aria-live="polite"></p>
       <section id="results" class="results" aria-label="Résultats"></section>
+
+      <section class="scan-section" aria-labelledby="scan-title">
+        <h2 id="scan-title">Scanner une carte</h2>
+        <div class="scan-controls">
+          <input id="card-image" type="file" accept="image/png,image/jpeg,image/webp">
+          <button id="scan-button" type="button">Scanner avec OCR</button>
+        </div>
+        <p id="scan-status" class="status" role="status" aria-live="polite"></p>
+        <div id="scan-result" class="scan-result"></div>
+      </section>
+
+      <section class="collection-section" aria-labelledby="collection-title">
+        <div class="section-heading">
+          <h2 id="collection-title">Ma collection</h2>
+          <button id="clear-cache-button" class="secondary-button" type="button">Vider le cache ValoTCG</button>
+        </div>
+        <p id="collection-status" class="status" role="status" aria-live="polite"></p>
+        <div id="collection-items" class="collection-items"></div>
+        <p id="collection-total" class="collection-total"></p>
+      </section>
     </main>
     <script src="card-service.js"></script>
+    <script src="backend.js"></script>
     <script src="app.js"></script>
   </body>
 </html>

@@ -175,18 +175,14 @@ function pokemonResults(detail) {
     image: pokemonImage(detail),
   };
   const variants = Array.isArray(detail.variants_detailed) ? detail.variants_detailed : [];
-  const pricedVariants = variants
-    .map(variant => ({ variant, pricing: pokemonPrice(variant) }))
-    .filter(item => item.pricing);
-
-  if (pricedVariants.length === 0) {
+  if (variants.length === 0) {
     return [{ ...base, variant: 'Standard', price: null, currency: 'EUR', source: 'TCGDex' }];
   }
 
-  return pricedVariants.map(({ variant, pricing }) => ({
+  return variants.map(variant => ({
     ...base,
     variant: variantLabel(variant),
-    ...pricing,
+    ...(pokemonPrice(variant) || { price: null, currency: 'EUR', source: 'TCGDex' }),
   }));
 }
 
@@ -261,7 +257,10 @@ async function withPokemonFallbackPrice(detail, results, fetchImpl) {
     return results;
   }
   const fallback = await pokemonTcgPrice(detail.id, fetchImpl);
-  return fallback ? [{ ...results[0], ...fallback }] : results;
+  if (!fallback) {
+    return results;
+  }
+  return [{ ...results[0], ...fallback }, ...results.slice(1)];
 }
 
 async function lookupPokemonCollector(parsed, fetchImpl) {
@@ -339,8 +338,7 @@ async function lookupOnePiece(parsed, fetchImpl) {
         : inventoryPrice !== null ? 'Prix inventaire via OPTCG API' : 'OPTCG API',
     };
   });
-  const pricedResults = results.filter(result => typeof result.price === 'number');
-  return pricedResults.length > 0 ? pricedResults : results;
+  return results;
 }
 
 async function fetchValoJson(url, apiKey, fetchImpl) {
@@ -397,33 +395,30 @@ function selectValoPrice(prices) {
   return available[0] || null;
 }
 
-async function lookupValoTCG(parsed, apiKey, fetchImpl) {
+async function lookupValoTCG(parsed, apiKey, fetchImpl, valoRequest) {
   if (!/^vd_(test|live)_/.test(apiKey)) {
     throw new CardLookupError('Format de clé API ValoTCG invalide.');
   }
 
+  const request = valoRequest || ((url, key) => fetchValoJson(url, key, fetchImpl));
   const game = parsed.game === 'one-piece' ? 'onepiece' : 'pokemon';
   let query = parsed.code;
   if (parsed.type === 'id') {
     query = parsed.game === 'pokemon' ? parsed.id.split('-').pop() : parsed.id;
   }
   const identifyUrl = `${VALO_TCG_API}/data/v1/analysis/identify?q=${encodeURIComponent(query)}&game=${game}`;
-  const identified = await fetchValoJson(identifyUrl, apiKey, fetchImpl);
+  const identified = await request(identifyUrl, apiKey);
   const candidates = Array.isArray(identified.candidates) ? identified.candidates.slice(0, 3) : [];
   const results = await Promise.all(candidates.map(async candidate => {
     const card = candidate.card;
     if (!card || card.card_id === null || card.card_id === undefined) {
       return null;
     }
-    const priceData = await fetchValoJson(
+    const priceData = await request(
       `${VALO_TCG_API}/data/v1/cards/${encodeURIComponent(card.card_id)}/prices`,
       apiKey,
-      fetchImpl,
     );
-    const quote = selectValoPrice(priceData.prices);
-    if (!quote) {
-      return null;
-    }
+    const quote = selectValoPrice(priceData.prices) || {};
     return {
       game: parsed.game,
       id: String(card.card_id),
@@ -433,9 +428,9 @@ async function lookupValoTCG(parsed, apiKey, fetchImpl) {
       rarity: card.rarity || '',
       variant: quote.variant || 'Standard',
       image: card.image_url || null,
-      price: quote.amount,
+      price: Number.isFinite(quote.amount) ? quote.amount : null,
       currency: quote.currency || 'EUR',
-      source: `Data: ValoTCG · ${quote.source || 'prix'}`,
+      source: quote.source ? `Data: ValoTCG · ${quote.source}` : 'Data: ValoTCG',
     };
   }));
   return results.filter(Boolean);
@@ -451,11 +446,11 @@ async function lookupCard(input, game = 'auto', fetchImpl = globalThis.fetch, op
   } else {
     results = await lookupOnePiece(parsed, fetchImpl);
   }
-  const pricedResults = results.filter(result => typeof result.price === 'number');
-  if (pricedResults.length > 0 || !options.valotcgApiKey) {
-    return pricedResults.length > 0 ? pricedResults : results;
+  const hasPricedResults = results.some(result => typeof result.price === 'number');
+  if (hasPricedResults || !options.valotcgApiKey) {
+    return results;
   }
-  const valoResults = await lookupValoTCG(parsed, options.valotcgApiKey, fetchImpl);
+  const valoResults = await lookupValoTCG(parsed, options.valotcgApiKey, fetchImpl, options.valoRequest);
   return valoResults.length > 0 ? valoResults : results;
 }
 

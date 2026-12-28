@@ -120,7 +120,7 @@ test('signale une carte One Piece introuvable', async () => {
   );
 });
 
-test('utilise TCGplayer et masque les variantes sans prix Pokémon', async () => {
+test('utilise TCGplayer et conserve les variantes sans prix Pokémon', async () => {
   const detail = {
     id: 'base1-4',
     localId: '4',
@@ -139,13 +139,14 @@ test('utilise TCGplayer et masque les variantes sans prix Pokémon', async () =>
   const mockFetch = async () => jsonResponse(detail);
 
   const results = await lookupCard('base1-4', 'pokemon', mockFetch);
-  assert.equal(results.length, 1);
+  assert.equal(results.length, 2);
   assert.equal(results[0].price, 1.23);
   assert.equal(results[0].currency, 'USD');
   assert.match(results[0].source, /TCGplayer/);
+  assert.equal(results[1].price, null);
 });
 
-test('utilise le prix inventaire One Piece et masque les variantes sans prix', async () => {
+test('utilise le prix inventaire One Piece et conserve les variantes sans prix', async () => {
   const mockFetch = async () => jsonResponse([
     {
       card_set_id: 'OP01-001',
@@ -162,9 +163,10 @@ test('utilise le prix inventaire One Piece et masque les variantes sans prix', a
   ]);
 
   const results = await lookupCard('OP01-001', 'auto', mockFetch);
-  assert.equal(results.length, 1);
+  assert.equal(results.length, 2);
   assert.equal(results[0].price, 0.85);
   assert.match(results[0].source, /inventaire/);
+  assert.equal(results[1].price, null);
 });
 
 test('essaie le catalogue anglais si le français n’a aucun prix', async () => {
@@ -223,6 +225,15 @@ test('utilise ValoTCG en secours avec la clé fournie', async () => {
               image_url: 'https://cdn.valotcg.com/luffy.webp',
             },
           },
+          {
+            card: {
+              card_id: 456,
+              name: 'Another Card',
+              number: '002',
+              printed_number: '002',
+              edition: { name: 'Romance Dawn' },
+            },
+          },
         ],
       });
     }
@@ -235,14 +246,18 @@ test('utilise ValoTCG en secours avec la clé fournie', async () => {
         ],
       });
     }
+    if (url === 'https://api.valotcg.com/data/v1/cards/456/prices') {
+      return jsonResponse({ prices: [] });
+    }
     return jsonResponse({}, 404);
   };
 
   const results = await lookupCard('OP01-001', 'auto', mockFetch, {
     valotcgApiKey: 'vd_test_example',
   });
-  assert.equal(results.length, 1);
+  assert.equal(results.length, 2);
   assert.equal(results[0].price, 12.34);
   assert.equal(results[0].currency, 'EUR');
   assert.match(results[0].source, /Data: ValoTCG/);
+  assert.equal(results[1].price, null);
 });
