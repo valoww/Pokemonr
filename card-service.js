@@ -1,0 +1,234 @@
+const POKEMON_API = 'https://api.tcgdex.net/v2/fr';
+const POKEMON_API_EN = 'https://api.tcgdex.net/v2/en';
+const ONE_PIECE_API = 'https://optcgapi.com/api';
+const MAX_POKEMON_MATCHES = 20;
+
+export class CardLookupError extends Error {
+  constructor(message) {
+    super(message);
+    this.name = 'CardLookupError';
+  }
+}
+
+function normalizeCode(input) {
+  return String(input ?? '').trim().replace(/\s+/g, ' ');
+}
+
+function parseOnePieceId(code) {
+  const match = code.toUpperCase().match(/^(OP|ST|EB|PRB)-?(\d{2})-(\d{3})$/);
+  return match ? `${match[1]}${match[2]}-${match[3]}` : null;
+}
+
+export function parseCardCode(input, game = 'auto') {
+  const code = normalizeCode(input);
+  if (!code) {
+    throw new CardLookupError('Entrez un code de carte.');
+  }
+
+  const collector = code.match(/^(\d+)\s*\/\s*(\d+)$/);
+  const onePieceId = parseOnePieceId(code);
+  const detectedGame = collector ? 'pokemon' : onePieceId ? 'one-piece' : 'pokemon';
+  const selectedGame = game === 'auto' ? detectedGame : game;
+
+  if (selectedGame === 'pokemon') {
+    if (collector) {
+      return {
+        game: 'pokemon',
+        type: 'collector',
+        number: Number(collector[1]),
+        total: Number(collector[2]),
+        code,
+      };
+    }
+    if (/^[A-Za-z0-9]+-[A-Za-z0-9]+$/.test(code)) {
+      return { game: 'pokemon', type: 'id', id: code, code };
+    }
+    throw new CardLookupError('Code Pokémon invalide. Utilisez par exemple 008/182 ou sv04-008.');
+  }
+
+  if (selectedGame === 'one-piece') {
+    if (!onePieceId) {
+      throw new CardLookupError('Code One Piece invalide. Utilisez par exemple OP01-001.');
+    }
+    return { game: 'one-piece', type: 'id', id: onePieceId, code };
+  }
+
+  throw new CardLookupError('Jeu non pris en charge.');
+}
+
+async function fetchJson(url, fetchImpl) {
+  let response;
+  try {
+    response = await fetchImpl(url);
+  } catch {
+    throw new CardLookupError('Impossible de contacter le service de cartes.');
+  }
+
+  if (!response.ok) {
+    if (response.status === 404) {
+      throw new CardLookupError('Carte introuvable.');
+    }
+    throw new CardLookupError(`Le service de cartes a répondu avec une erreur (${response.status}).`);
+  }
+
+  let data;
+  try {
+    data = await response.json();
+  } catch {
+    throw new CardLookupError('Le service de cartes a retourné une réponse invalide.');
+  }
+
+  if (data && !Array.isArray(data) && typeof data.error === 'string') {
+    throw new CardLookupError('Carte introuvable.');
+  }
+  return data;
+}
+
+function pokemonImage(detail) {
+  if (!detail.image) {
+    return null;
+  }
+  const image = detail.image.replace(/\/$/, '');
+  return /\.(png|jpe?g|webp)$/i.test(image) ? image : `${image}/high.webp`;
+}
+
+function variantLabel(variant) {
+  const labels = {
+    normal: 'Normal',
+    reverse: 'Reverse',
+    holo: 'Holo',
+    promo: 'Promo',
+    unlimited: 'édition illimitée',
+    shadowless: 'sans ombre',
+    'first-edition': '1re édition',
+    '1st-edition': '1re édition',
+  };
+  const parts = [];
+  if (variant.type) {
+    parts.push(labels[variant.type] || variant.type);
+  }
+  if (variant.subtype) {
+    parts.push(labels[variant.subtype] || variant.subtype);
+  }
+  if (Array.isArray(variant.stamp)) {
+    parts.push(...variant.stamp.map(stamp => labels[stamp] || stamp));
+  }
+  return parts.join(' · ') || 'Standard';
+}
+
+function pokemonResults(detail) {
+  const set = detail.set ?? {};
+  const total = set.cardCount?.official ?? set.cardCount?.total;
+  const base = {
+    game: 'pokemon',
+    id: detail.id,
+    name: detail.name,
+    setName: set.name ?? '',
+    code: total ? `${detail.localId}/${total}` : detail.localId,
+    rarity: detail.rarity ?? '',
+    image: pokemonImage(detail),
+  };
+  const variants = Array.isArray(detail.variants_detailed) ? detail.variants_detailed : [];
+
+  if (variants.length === 0) {
+    return [{ ...base, variant: 'Standard', price: null, currency: 'EUR', source: 'TCGDex' }];
+  }
+
+  return variants.map(variant => {
+    const cardmarket = variant.pricing?.cardmarket;
+    const price = cardmarket?.avg ?? cardmarket?.low ?? null;
+    return {
+      ...base,
+      variant: variantLabel(variant),
+      price,
+      currency: cardmarket?.unit || 'EUR',
+      source: 'Cardmarket via TCGDex',
+    };
+  });
+}
+
+async function fetchPokemonDetail(id, fetchImpl) {
+  try {
+    return await fetchJson(`${POKEMON_API}/cards/${id}`, fetchImpl);
+  } catch (error) {
+    if (error.message !== 'Carte introuvable.') {
+      throw error;
+    }
+    return fetchJson(`${POKEMON_API_EN}/cards/${id}`, fetchImpl);
+  }
+}
+
+async function lookupPokemonCollector(parsed, fetchImpl) {
+  const [sets, summaries] = await Promise.all([
+    fetchJson(`${POKEMON_API_EN}/sets`, fetchImpl),
+    fetchJson(`${POKEMON_API_EN}/cards?localId=${parsed.number}`, fetchImpl),
+  ]);
+
+  if (!Array.isArray(sets) || !Array.isArray(summaries)) {
+    throw new CardLookupError('Le service Pokémon a retourné une réponse invalide.');
+  }
+
+  const setsById = new Map(sets.map(set => [set.id, set]));
+  const matches = summaries.filter(summary => {
+    const separator = summary.id.lastIndexOf('-');
+    const set = setsById.get(summary.id.slice(0, separator));
+    return set
+      && Number(summary.localId) === parsed.number
+      && (set.cardCount?.official === parsed.total || set.cardCount?.total === parsed.total);
+  });
+
+  if (matches.length === 0) {
+    throw new CardLookupError(`Aucune carte Pokémon ne correspond à ${parsed.code}.`);
+  }
+  if (matches.length > MAX_POKEMON_MATCHES) {
+    throw new CardLookupError('Trop de correspondances. Utilisez le code complet de l’extension, par exemple sv04-008.');
+  }
+
+  const details = await Promise.all(
+    matches.map(match => fetchPokemonDetail(match.id, fetchImpl)),
+  );
+  return details.flatMap(pokemonResults);
+}
+
+async function lookupPokemonId(parsed, fetchImpl) {
+  const detail = await fetchPokemonDetail(parsed.id, fetchImpl);
+  return pokemonResults(detail);
+}
+
+async function lookupOnePiece(parsed, fetchImpl) {
+  const endpoint = parsed.id.startsWith('ST') ? 'decks' : 'sets';
+  const data = await fetchJson(`${ONE_PIECE_API}/${endpoint}/card/${parsed.id}/`, fetchImpl);
+  if (!Array.isArray(data) || data.length === 0) {
+    throw new CardLookupError(`Aucune carte One Piece ne correspond à ${parsed.code}.`);
+  }
+
+  return data.map(variant => {
+    const imageId = variant.card_image_id || parsed.id;
+    const rawPrice = variant.market_price;
+    const price = rawPrice === null || rawPrice === undefined ? null : Number(rawPrice);
+    return {
+      game: 'one-piece',
+      id: variant.card_set_id || parsed.id,
+      name: variant.card_name || parsed.id,
+      setName: variant.set_name || variant.set_id || '',
+      code: variant.card_set_id || parsed.id,
+      rarity: variant.rarity || '',
+      variant: /parallel/i.test(variant.card_name || '') ? 'Parallel' : 'Standard',
+      image: variant.card_image
+        || `https://en.onepiece-cardgame.com/images/cardlist/card/${imageId}.png`,
+      price: Number.isFinite(price) ? price : null,
+      currency: 'USD',
+      source: 'OPTCG API',
+    };
+  });
+}
+
+export async function lookupCard(input, game = 'auto', fetchImpl = globalThis.fetch) {
+  const parsed = parseCardCode(input, game);
+  if (parsed.game === 'pokemon') {
+    return parsed.type === 'collector'
+      ? lookupPokemonCollector(parsed, fetchImpl)
+      : lookupPokemonId(parsed, fetchImpl);
+  }
+  return lookupOnePiece(parsed, fetchImpl);
+}

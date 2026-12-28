@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pokemonr — Valeur des cartes</title>
+    <link rel="stylesheet" href="styles.css">
+  </head>
+  <body>
+    <main class="container">
+      <header class="hero">
+        <p class="eyebrow">Pokémon & One Piece</p>
+        <h1>Pokemonr</h1>
+        <p>Entrez le code d’une carte pour afficher son image et une estimation de sa valeur.</p>
+      </header>
+
+      <form id="search-form" class="search-form">
+        <div class="field field-code">
+          <label for="card-code">Code de la carte</label>
+          <input
+            id="card-code"
+            name="code"
+            type="text"
+            placeholder="Ex. 008/182 ou OP01-001"
+            autocomplete="off"
+            required
+          >
+        </div>
+        <div class="field">
+          <label for="game">Jeu</label>
+          <select id="game" name="game">
+            <option value="auto">Détection automatique</option>
+            <option value="pokemon">Pokémon</option>
+            <option value="one-piece">One Piece</option>
+          </select>
+        </div>
+        <button id="search-button" type="submit">Rechercher</button>
+      </form>
+
+      <p class="hint">
+        Pokémon : <code>008/182</code> ou <code>sv04-008</code>. One Piece : <code>OP01-001</code> ou <code>OP-01-001</code>.
+      </p>
+      <p id="status" class="status" role="status" aria-live="polite"></p>
+      <section id="results" class="results" aria-label="Résultats"></section>
+    </main>
+    <script type="module" src="app.js"></script>
+  </body>
+</html>

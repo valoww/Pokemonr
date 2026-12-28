@@ -1,5 +1,29 @@
 # Pokemonr
 
-Reconnaisseur de cartes Pokémon et One Piece par code.
+Application web pour retrouver l’image et une estimation de valeur d’une carte Pokémon ou One Piece à partir de son code.
 
-Le projet est en construction.
+## Fonctionnalités
+
+- Pokémon : codes collecteurs comme `008/182` et identifiants comme `sv04-008`.
+- One Piece : codes comme `OP01-001`, `OP-01-001` et `ST01-001`.
+- Détection automatique du jeu ou choix explicite.
+- Affichage des variantes lorsque plusieurs sont disponibles.
+- Images et prix fournis par TCGDex pour Pokémon et OPTCG API pour One Piece.
+
+Les prix sont indicatifs : Pokémon utilise Cardmarket en EUR, One Piece utilise le prix marché OPTCG en USD. Le catalogue One Piece de la source est en anglais.
+
+## Lancer localement
+
+```bash
+python3 -m http.server 8080
+```
+
+Ouvrez ensuite `http://localhost:8080`.
+
+## Tests
+
+Node.js 22 ou plus récent est nécessaire, sans installer de dépendances.
+
+```bash
+npm test
+```
