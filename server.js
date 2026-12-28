@@ -2,12 +2,14 @@ const http = require('node:http');
 const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
+const { parseOcrText } = require('./ocr-parser.js');
 
 const STATIC_FILES = new Map([
   ['/', ['index.html', 'text/html; charset=utf-8']],
   ['/index.html', ['index.html', 'text/html; charset=utf-8']],
   ['/app.js', ['app.js', 'text/javascript; charset=utf-8']],
   ['/card-service.js', ['card-service.js', 'text/javascript; charset=utf-8']],
+  ['/ocr-parser.js', ['ocr-parser.js', 'text/javascript; charset=utf-8']],
   ['/backend.js', ['backend.js', 'text/javascript; charset=utf-8']],
   ['/styles.css', ['styles.css', 'text/css; charset=utf-8']],
 ]);
@@ -56,54 +58,6 @@ async function readJsonBody(req, limit = 1024 * 1024) {
     error.status = 400;
     throw error;
   }
-}
-
-function parseOcrText(text) {
-  const lines = String(text || '')
-    .split(/\r?\n/)
-    .map(line => line.trim())
-    .filter(Boolean);
-  let number = null;
-  let date = null;
-
-  for (const line of lines) {
-    const collector = line.match(/\b(\d{1,3}\s*\/\s*\d{1,3})\b/);
-    const onePiece = line.match(/\b((?:OP|ST|EB|PRB)-?\d{2}-?\d{3})\b/i);
-    if (collector) {
-      number = collector[1].replace(/\s/g, '');
-      break;
-    }
-    if (onePiece) {
-      number = onePiece[1].toUpperCase();
-      break;
-    }
-  }
-
-  for (const line of lines) {
-    const iso = line.match(/\b(\d{4}-\d{2}-\d{2})\b/);
-    const french = line.match(/\b(\d{2}\/\d{2}\/\d{4})\b/);
-    const copyright = line.match(/Copyright\s+(\d{4})(?:-(\d{4}))?/i);
-    if (iso) {
-      date = iso[1];
-      break;
-    }
-    if (french) {
-      date = french[1];
-      break;
-    }
-    if (copyright) {
-      date = copyright[2] ? `${copyright[1]}-${copyright[2]}` : copyright[1];
-      break;
-    }
-  }
-
-  const excluded = /copyright|your turn|once per turn|activate:|attack|weakness|retreat|don!!/i;
-  const name = lines
-    .filter(line => /[A-Za-zÀ-ÿ]/.test(line) && !excluded.test(line) && line.length <= 60)
-    .filter(line => !number || !line.includes(number))
-    .sort((a, b) => b.length - a.length)[0] || null;
-
-  return { text: String(text || ''), name, number, date };
 }
 
 async function recognizeWithTesseract(buffer, cachePath) {

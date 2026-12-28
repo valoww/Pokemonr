@@ -1,5 +1,49 @@
 const PokemonrBackend = (() => {
   const isFile = typeof location !== 'undefined' && location.protocol === 'file:';
+  const collectionKey = 'pokemonr.collection';
+  const cacheKey = 'pokemonr.valoCache';
+  const memoryStorage = new Map();
+
+  function readStorage(key, fallback) {
+    if (memoryStorage.has(key)) {
+      return memoryStorage.get(key);
+    }
+    try {
+      const raw = localStorage.getItem(key);
+      return raw === null ? fallback : JSON.parse(raw);
+    } catch {
+      return fallback;
+    }
+  }
+
+  function writeStorage(key, value) {
+    memoryStorage.set(key, value);
+    try {
+      localStorage.setItem(key, JSON.stringify(value));
+    } catch {}
+  }
+
+  function makeId() {
+    if (globalThis.crypto && typeof globalThis.crypto.randomUUID === 'function') {
+      return globalThis.crypto.randomUUID();
+    }
+    return `${Date.now()}-${Math.random().toString(16).slice(2)}`;
+  }
+
+  function sanitizeCard(card) {
+    return {
+      game: String(card.game || '').slice(0, 50),
+      name: String(card.name || '').trim().slice(0, 200),
+      setName: String(card.setName || '').slice(0, 200),
+      code: String(card.code || '').slice(0, 100),
+      rarity: String(card.rarity || '').slice(0, 100),
+      variant: String(card.variant || '').slice(0, 100),
+      image: String(card.image || '').slice(0, 1000),
+      price: Number.isFinite(card.price) ? card.price : null,
+      currency: String(card.currency || 'EUR').slice(0, 10),
+      source: String(card.source || '').slice(0, 200),
+    };
+  }
 
   function valoError(status, data) {
     if (status === 401) {
@@ -16,9 +60,14 @@ const PokemonrBackend = (() => {
 
   async function valoRequest(url, apiKey) {
     const parsed = new URL(url);
-    if (isFile) {
-      const response = await fetch(url, {
-        headers: { Authorization: `Bearer ${apiKey}` },
+    if (!isFile) {
+      const response = await fetch('/api/valo/proxy', {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${apiKey}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ path: `${parsed.pathname}${parsed.search}` }),
       });
       const data = await response.json();
       if (!response.ok) {
@@ -27,25 +76,25 @@ const PokemonrBackend = (() => {
       return data;
     }
 
-    const response = await fetch('/api/valo/proxy', {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${apiKey}`,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({ path: `${parsed.pathname}${parsed.search}` }),
+    const response = await fetch(url, {
+      headers: { Authorization: `Bearer ${apiKey}` },
     });
     const data = await response.json();
     if (!response.ok) {
       throw valoError(response.status, data);
     }
+    const entries = readStorage(cacheKey, []);
+    entries.push({
+      path: `${parsed.pathname}${parsed.search}`,
+      status: response.status,
+      body: data,
+      savedAt: new Date().toISOString(),
+    });
+    writeStorage(cacheKey, entries.slice(-200));
     return data;
   }
 
   async function request(path, options = {}) {
-    if (isFile) {
-      throw new Error('Lancez npm start pour utiliser la collection, le cache et le scan.');
-    }
     const response = await fetch(path, options);
     const data = await response.json();
     if (!response.ok) {
@@ -55,31 +104,65 @@ const PokemonrBackend = (() => {
   }
 
   function getCollection() {
-    return request('/api/collection');
+    if (!isFile) {
+      return request('/api/collection');
+    }
+    return Promise.resolve(readStorage(collectionKey, []));
   }
 
   function addToCollection(card) {
-    return request('/api/collection', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(card),
-    });
+    if (!isFile) {
+      return request('/api/collection', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(card),
+      });
+    }
+    const item = { ...sanitizeCard(card), id: makeId(), addedAt: new Date().toISOString() };
+    if (!item.name) {
+      return Promise.reject(new Error('Le nom de la carte est requis.'));
+    }
+    const items = readStorage(collectionKey, []);
+    items.push(item);
+    writeStorage(collectionKey, items);
+    return Promise.resolve(item);
   }
 
   function removeFromCollection(id) {
-    return request(`/api/collection/${encodeURIComponent(id)}`, { method: 'DELETE' });
+    if (!isFile) {
+      return request(`/api/collection/${encodeURIComponent(id)}`, { method: 'DELETE' });
+    }
+    const items = readStorage(collectionKey, []).filter(item => item.id !== id);
+    writeStorage(collectionKey, items);
+    return Promise.resolve(items);
   }
 
-  function scan(image) {
-    return request('/api/scan', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ image }),
-    });
+  async function scan(image) {
+    if (!isFile) {
+      return request('/api/scan', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ image }),
+      });
+    }
+    if (!globalThis.Tesseract || !globalThis.PokemonrOcr) {
+      throw new Error('Le moteur OCR ne peut pas être chargé. Vérifiez votre connexion.');
+    }
+    const worker = await globalThis.Tesseract.createWorker('fra+eng');
+    try {
+      const { data } = await worker.recognize(image);
+      return globalThis.PokemonrOcr.parseOcrText(data.text);
+    } finally {
+      await worker.terminate();
+    }
   }
 
   function clearCache() {
-    return request('/api/cache', { method: 'DELETE' });
+    if (!isFile) {
+      return request('/api/cache', { method: 'DELETE' });
+    }
+    writeStorage(cacheKey, []);
+    return Promise.resolve({ ok: true });
   }
 
   return {

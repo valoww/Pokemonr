@@ -12,6 +12,9 @@ test('l’application se charge sans modules ES', () => {
   assert.match(html, /type="password"/);
   assert.match(html, /id="card-image"/);
   assert.match(html, /id="collection-items"/);
+  assert.match(html, /src="ocr-parser.js"/);
+  assert.match(html, /tesseract\.js@7/);
+  assert.ok(html.indexOf('src="ocr-parser.js"') < html.indexOf('src="backend.js"'));
   assert.ok(html.indexOf('src="card-service.js"') < html.indexOf('src="backend.js"'));
   assert.ok(html.indexOf('src="backend.js"') < html.indexOf('src="app.js"'));
 

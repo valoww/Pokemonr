@@ -145,11 +145,6 @@ function renderCollection(items) {
 }
 
 async function loadCollection() {
-  if (backend.isFile) {
-    collectionStatus.dataset.state = 'error';
-    collectionStatus.textContent = 'La collection nécessite le serveur local : npm start.';
-    return;
-  }
   try {
     const items = await backend.getCollection();
     renderCollection(items);
