@@ -155,6 +155,11 @@ function pokemonPrice(variant) {
   return tcgplayerPrice(variant.pricing?.tcgplayer);
 }
 
+function hasPricedPokemonVariant(detail) {
+  return Array.isArray(detail.variants_detailed)
+    && detail.variants_detailed.some(variant => pokemonPrice(variant));
+}
+
 function pokemonResults(detail) {
   const set = detail.set ?? {};
   const total = set.cardCount?.official ?? set.cardCount?.total;
@@ -184,13 +189,30 @@ function pokemonResults(detail) {
 }
 
 async function fetchPokemonDetail(id, fetchImpl) {
+  let frenchDetail = null;
   try {
-    return await fetchJson(`${POKEMON_API}/cards/${id}`, fetchImpl);
+    frenchDetail = await fetchJson(`${POKEMON_API}/cards/${id}`, fetchImpl);
   } catch (error) {
     if (error.message !== 'Carte introuvable.') {
       throw error;
     }
-    return fetchJson(`${POKEMON_API_EN}/cards/${id}`, fetchImpl);
+  }
+
+  if (frenchDetail && hasPricedPokemonVariant(frenchDetail)) {
+    return frenchDetail;
+  }
+
+  try {
+    const englishDetail = await fetchJson(`${POKEMON_API_EN}/cards/${id}`, fetchImpl);
+    if (!frenchDetail || hasPricedPokemonVariant(englishDetail)) {
+      return englishDetail;
+    }
+    return frenchDetail;
+  } catch (error) {
+    if (frenchDetail) {
+      return frenchDetail;
+    }
+    throw error;
   }
 }
 
@@ -272,12 +294,16 @@ async function lookupOnePiece(parsed, fetchImpl) {
 
 async function lookupCard(input, game = 'auto', fetchImpl = globalThis.fetch) {
   const parsed = parseCardCode(input, game);
+  let results;
   if (parsed.game === 'pokemon') {
-    return parsed.type === 'collector'
-      ? lookupPokemonCollector(parsed, fetchImpl)
-      : lookupPokemonId(parsed, fetchImpl);
+    results = parsed.type === 'collector'
+      ? await lookupPokemonCollector(parsed, fetchImpl)
+      : await lookupPokemonId(parsed, fetchImpl);
+  } else {
+    results = await lookupOnePiece(parsed, fetchImpl);
   }
-  return lookupOnePiece(parsed, fetchImpl);
+  const pricedResults = results.filter(result => typeof result.price === 'number');
+  return pricedResults.length > 0 ? pricedResults : results;
 }
 
 return { CardLookupError, parseCardCode, lookupCard };

@@ -166,3 +166,14 @@ test('utilise le prix inventaire One Piece et masque les variantes sans prix', a
   assert.equal(results[0].price, 0.85);
   assert.match(results[0].source, /inventaire/);
 });
+
+test('essaie le catalogue anglais si le français n’a aucun prix', async () => {
+  const frenchDetail = pokemonDetail('base1-4', '4', 'Charizard', 'base1', 'Base', 0.03);
+  frenchDetail.variants_detailed = [{ type: 'normal' }];
+  const englishDetail = pokemonDetail('base1-4', '4', 'Charizard EN', 'base1', 'Base Set', 0.03);
+  const mockFetch = async url => jsonResponse(url.includes('/fr/') ? frenchDetail : englishDetail);
+
+  const results = await lookupCard('base1-4', 'pokemon', mockFetch);
+  assert.equal(results[0].name, 'Charizard EN');
+  assert.equal(results[0].price, 0.03);
+});
