@@ -47,7 +47,10 @@ const PokemonrBackend = (() => {
 
   function valoError(status, data) {
     if (status === 401) {
-      return new Error('Clé API ValoTCG invalide ou expirée.');
+      if (data?.error?.code === 'invalid_api_key' || data?.error?.code === 'api_key_expired') {
+        return new Error('Clé API ValoTCG invalide ou expirée.');
+      }
+      return new Error(data?.error?.message || data?.error || 'Clé API ValoTCG requise.');
     }
     if (status === 403) {
       return new Error('Accès ValoTCG refusé pour cette clé.');
@@ -60,13 +63,17 @@ const PokemonrBackend = (() => {
 
   async function valoRequest(url, apiKey) {
     const parsed = new URL(url);
+    if (isFile && !apiKey) {
+      throw new Error('Entrez une clé API ValoTCG ou utilisez npm start avec valotcg-api.txt.');
+    }
     if (!isFile) {
+      const headers = { 'Content-Type': 'application/json' };
+      if (apiKey) {
+        headers.Authorization = `Bearer ${apiKey}`;
+      }
       const response = await fetch('/api/valo/proxy', {
         method: 'POST',
-        headers: {
-          Authorization: `Bearer ${apiKey}`,
-          'Content-Type': 'application/json',
-        },
+        headers,
         body: JSON.stringify({ path: `${parsed.pathname}${parsed.search}` }),
       });
       const data = await response.json();

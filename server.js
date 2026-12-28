@@ -83,6 +83,7 @@ function createAppServer(options = {}) {
   const recognize = options.recognize || (buffer => recognizeWithTesseract(buffer, dataDir));
   const collectionFile = path.join(dataDir, 'collection.json');
   const cacheFile = path.join(dataDir, 'valo-cache.json');
+  const valoKeyFile = options.valoKeyFile || path.join(__dirname, 'valotcg-api.txt');
 
   const server = http.createServer(async (req, res) => {
     try {
@@ -140,9 +141,17 @@ function createAppServer(options = {}) {
       }
 
       if (req.method === 'POST' && url.pathname === '/api/valo/proxy') {
-        const authorization = req.headers.authorization || '';
+        let authorization = req.headers.authorization || '';
+        if (!authorization) {
+          try {
+            const key = fs.readFileSync(valoKeyFile, 'utf8').match(/vd_(?:test|live)_[A-Za-z0-9_-]+/);
+            if (key) {
+              authorization = `Bearer ${key[0]}`;
+            }
+          } catch {}
+        }
         if (!authorization.startsWith('Bearer ')) {
-          sendJson(res, 401, { error: 'Clé API ValoTCG requise.' });
+          sendJson(res, 401, { error: 'Clé API ValoTCG requise dans valotcg-api.txt ou dans l’application.' });
           return;
         }
         const body = await readJsonBody(req);

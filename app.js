@@ -167,6 +167,7 @@ form.addEventListener('submit', async event => {
     const cards = await lookupCard(input.value, game.value, globalThis.fetch, {
       valotcgApiKey: valotcgApiKey.value.trim(),
       valoRequest: backend.valoRequest,
+      allowStoredValoKey: !backend.isFile,
     });
     status.dataset.state = 'success';
     status.textContent = cards.length === 1 ? '1 résultat.' : `${cards.length} résultats.`;

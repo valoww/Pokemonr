@@ -395,9 +395,12 @@ function selectValoPrice(prices) {
   return available[0] || null;
 }
 
-async function lookupValoTCG(parsed, apiKey, fetchImpl, valoRequest) {
-  if (!/^vd_(test|live)_/.test(apiKey)) {
+async function lookupValoTCG(parsed, apiKey, fetchImpl, valoRequest, allowStoredKey = false) {
+  if (apiKey && !/^vd_(test|live)_/.test(apiKey)) {
     throw new CardLookupError('Format de clé API ValoTCG invalide.');
+  }
+  if (!apiKey && !allowStoredKey) {
+    throw new CardLookupError('Une clé API ValoTCG est requise.');
   }
 
   const request = valoRequest || ((url, key) => fetchValoJson(url, key, fetchImpl));
@@ -447,10 +450,17 @@ async function lookupCard(input, game = 'auto', fetchImpl = globalThis.fetch, op
     results = await lookupOnePiece(parsed, fetchImpl);
   }
   const hasPricedResults = results.some(result => typeof result.price === 'number');
-  if (hasPricedResults || !options.valotcgApiKey) {
+  const canUseValo = options.valotcgApiKey || options.allowStoredValoKey;
+  if (hasPricedResults || !canUseValo) {
     return results;
   }
-  const valoResults = await lookupValoTCG(parsed, options.valotcgApiKey, fetchImpl, options.valoRequest);
+  const valoResults = await lookupValoTCG(
+    parsed,
+    options.valotcgApiKey || '',
+    fetchImpl,
+    options.valoRequest,
+    options.allowStoredValoKey,
+  );
   return valoResults.length > 0 ? valoResults : results;
 }
 

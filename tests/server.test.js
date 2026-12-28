@@ -15,9 +15,12 @@ test('parse le nom, le numéro et la date du texte OCR', () => {
 
 test('sert la collection, le cache ValoTCG et le scan', async t => {
   const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pokemonr-'));
+  const valoKeyFile = path.join(dataDir, 'valotcg-api.txt');
+  fs.writeFileSync(valoKeyFile, 'vd_test_example');
   const upstreamCalls = [];
   const server = createAppServer({
     dataDir,
+    valoKeyFile,
     fetchImpl: async (url, options) => {
       upstreamCalls.push({ url, authorization: options.headers.Authorization });
       return new Response(JSON.stringify({ items: [] }), {
@@ -59,7 +62,6 @@ test('sert la collection, le cache ValoTCG et le scan', async t => {
   const proxyResponse = await fetch(`${base}/api/valo/proxy`, {
     method: 'POST',
     headers: {
-      Authorization: 'Bearer vd_test_example',
       'Content-Type': 'application/json',
     },
     body: JSON.stringify({ path: proxyPath }),
