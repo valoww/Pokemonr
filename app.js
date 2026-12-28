@@ -379,24 +379,66 @@ function stopCamera() {
   cameraPanel.hidden = true;
 }
 
+function waitForCameraVideo(video) {
+  if (video.readyState >= 2 && video.videoWidth > 0) {
+    return Promise.resolve();
+  }
+  return new Promise((resolve, reject) => {
+    const timeout = setTimeout(() => {
+      cleanup();
+      reject(new Error('La caméra ne fournit pas d’image.'));
+    }, 10000);
+    const onPlaying = () => {
+      cleanup();
+      resolve();
+    };
+    const onError = () => {
+      cleanup();
+      reject(new Error('Impossible de lire la caméra.'));
+    };
+    function cleanup() {
+      clearTimeout(timeout);
+      video.removeEventListener('playing', onPlaying);
+      video.removeEventListener('error', onError);
+    }
+    video.addEventListener('playing', onPlaying);
+    video.addEventListener('error', onError);
+  });
+}
+
 async function startCamera() {
   if (!navigator.mediaDevices?.getUserMedia) {
     cameraFileInput.click();
     return;
   }
+  if (cameraStream) {
+    stopCamera();
+  }
+  let streamReady = false;
+  scanStatus.dataset.state = 'loading';
+  scanStatus.textContent = 'Autorisez l’accès à la caméra…';
   try {
     cameraStream = await navigator.mediaDevices.getUserMedia({
       video: { facingMode: { ideal: 'environment' } },
       audio: false,
     });
+    streamReady = true;
+    cameraPreview.muted = true;
+    cameraPreview.playsInline = true;
     cameraPreview.srcObject = cameraStream;
     await cameraPreview.play();
+    await waitForCameraVideo(cameraPreview);
     cameraPanel.hidden = false;
     scanStatus.dataset.state = 'success';
     scanStatus.textContent = 'Caméra prête. Cadrez la carte puis cliquez sur Capturer et scanner.';
-  } catch {
+  } catch (error) {
     stopCamera();
-    cameraFileInput.click();
+    if (!streamReady) {
+      cameraFileInput.click();
+      return;
+    }
+    scanStatus.dataset.state = 'error';
+    scanStatus.textContent = error.message || 'La caméra est indisponible. Vous pouvez choisir une image.';
   }
 }
 
